@@ -8,7 +8,14 @@ import { join } from 'node:path';
 
 const out = process.argv[2] ?? 'out';
 const snapPath = process.argv[3] ?? '../kit/input/snapshot.json';
-const snapshot = JSON.parse(readFileSync(snapPath, 'utf8'));
+let snapshot;
+try {
+  snapshot = JSON.parse(readFileSync(snapPath, 'utf8'));
+} catch (e) {
+  console.log(`FAIL snapshot: cannot read ${snapPath}: ${e.message}`);
+  console.log('GATE: 1 FAILING');
+  process.exit(1);
+}
 const slugs = new Set(snapshot.protocols.map((p) => p.slug));
 const watchlist = snapshot.watchlist;
 
@@ -65,7 +72,7 @@ const HTTP_ANY = /https?:\/\//;
 }
 
 // 2. board_file + 3. sorted_by_value + 4. coverage + 5. farm_steps
-{
+try {
   const boardPath = join(out, 'board.json');
   const size = statSync(boardPath).size;
   const raw = JSON.parse(readFileSync(boardPath, 'utf8'));
@@ -100,6 +107,28 @@ const HTTP_ANY = /https?:\/\//;
     if (!farmOk) break;
   }
   check('farm_steps', farmOk, farmOk ? `every row 3..12 steps of 20..600 chars` : farmDetail);
+} catch (e) {
+  check('board_file', false, `cannot read board.json: ${e.message}`);
+  check('sorted_by_value', false, 'board.json unreadable');
+  check('coverage', false, 'board.json unreadable');
+  check('farm_steps', false, 'board.json unreadable');
+}
+
+// A JPEG's dimensions: scan markers for the first frame header (SOF0/SOF1/SOF2).
+function jpegDims(buf) {
+  if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let off = 2;
+  while (off + 4 <= buf.length) {
+    if (buf[off] !== 0xff) return null;
+    const marker = buf[off + 1];
+    if (marker === 0xd9 || marker === 0xda) return null;
+    const len = buf.readUInt16BE(off + 2);
+    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+      return { w: buf.readUInt16BE(off + 7), h: buf.readUInt16BE(off + 5) };
+    }
+    off += 2 + len;
+  }
+  return null;
 }
 
 // 6. screenshots
@@ -119,6 +148,11 @@ const HTTP_ANY = /https?:\/\//;
     let w = 0;
     let h = 0;
     if (isPng) { w = buf.readUInt32BE(16); h = buf.readUInt32BE(20); }
+    else if (isJpg) {
+      const d = jpegDims(buf);
+      if (d) { w = d.w; h = d.h; }
+      else { ok = false; detail += ` (${n}: cannot read JPEG dimensions)`; }
+    }
     dims.push(`${n} ${w}x${h} ${buf.length}B`);
     if (Math.max(w, h) > 1440 || Math.min(w, h) < 800) { ok = false; detail += ` (${n}: ${w}x${h} outside 1440/800)`; }
   }
@@ -126,7 +160,7 @@ const HTTP_ANY = /https?:\/\//;
 }
 
 // 7. dossier_matches: rebuild with the vendored library and compare bytes
-{
+try {
   const dossierPath = join(out, 'dossier.json');
   const { buildDossier } = await import('../vendor/makefun-board.ts');
   const rebuilt = buildDossier(out, { text_max_bytes: 65_536, screenshots: { max: 4, max_bytes: 524_288 }, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
@@ -134,6 +168,8 @@ const HTTP_ANY = /https?:\/\//;
   const equal = Buffer.from(rebuilt).equals(onDisk);
   const text = JSON.parse(onDisk.toString('utf8')).text;
   check('dossier_matches', equal && onDisk.length <= 1_572_864, equal ? `${onDisk.length} bytes, byte-identical to buildDossier, dossier text ${Buffer.byteLength(text, 'utf8')} bytes` : 'dossier.json differs from buildDossier output');
+} catch (e) {
+  check('dossier_matches', false, `cannot read or rebuild dossier.json: ${e.message}`);
 }
 
 // Extra: dashboard source under the 64 KiB dossier text cap

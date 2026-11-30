@@ -1,4 +1,8 @@
-# Token Radar — radar-2
+# Token Radar — radar-3
+
+[![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![rank](https://make.fun/badge/token-radar-01/XauWinner/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![reward](https://make.fun/badge/token-radar-01/XauWinner/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 Build the best token launch radar (make.fun bounty `token-radar-01`).
 A program plus a dashboard: it reads a sealed DefiLlama snapshot, ranks every
@@ -18,7 +22,7 @@ no network, no install. Two runs write byte-identical output (verified with `dif
 
 - `main.ts` — entry point: reads the snapshot, writes `board.json`, `data.js`,
   copies `dashboard/` and `screenshots/`, writes `dossier.json`.
-- `lib/model.ts` — the fitted peer-multiple model, the farm plans, the board builder,
+- `lib/model.ts` — the fitted log-log peer model, the farm plans, the board builder,
   the held-out validation, and the snapshot parser.
 - `vendor/makefun-board.ts` — make.fun's dossier library, byte for byte from the kit.
 - `dashboard/` — the static page: `index.html`, `app.css` (dark radar theme),
@@ -27,13 +31,16 @@ no network, no install. Two runs write byte-identical output (verified with `dif
   (1440x900, taken in headless Chrome from this dashboard).
 - `scripts/check-gate.mjs` — local replay of the seven gate rows.
 
-## Model (radar-2)
+## Model (radar-3)
 
-`implied = round(tvl_usd x peer_multiple(category) x growth x maturity)`
+`implied = round(exp(fitted ln mcap) x growth x maturity)`
 
-- `peer_multiple` is fitted at run time: the median mcap/TVL of the category's
-  tokened peers (positive market cap only), shrunk toward the global median with
-  weight 5, clamped to [0.05, 1.00]. A category with no peers uses the global median.
+- The peer fit is a log-log regression over the tokened peers: one global slope
+  on ln(TVL) (fitted 0.52 — market cap scales sublinearly with TVL) and one
+  intercept per category, the median log-residual of that category's peers
+  shrunk toward the global intercept with weight 10. The predicted market cap
+  divided by TVL is the peer multiple, clamped to [0.05, 1.00]. A category with
+  no peers uses the global intercept.
 - `growth = 1 + clamp(change_7d, -50, 100) / 100 x 0.30`
 - `maturity = 0.85 + min(age_days, 1095) / 1095 x 0.30` (unknown age: 1.00)
 - No protocol name is special-cased. Rankable means pre-token and not a wrapped,
@@ -47,14 +54,14 @@ no network, no install. Two runs write byte-identical output (verified with `dif
 
 - 758 protocols, 40 on the watchlist, 198 rows scored (40 watchlist + 158 early).
 - Fitted on 128 tokened peers; global median mcap/TVL 0.2138x.
-- Held-out validation, fitted twice: median absolute percentage error 82.8%
-  (split A) and 85.8% (split B); in-sample 82.6%. Market cap per dollar of TVL is
+- Held-out validation, fitted twice: median absolute percentage error 78.3%
+  (split A) and 77.1% (split B); in-sample 81.1%. Market cap per dollar of TVL is
   widely dispersed, so the dashboard states this error instead of pretending
   precision.
-- Top of the board: Steakhouse Financial $1,841,577,601; Sentora Curator
-  $1,799,644,640; Gauntlet $1,079,965,654. Total implied value $9,106,257,935.
-- Gate: all seven rows pass locally; dashboard source 38,817 bytes (under the
-  65,536-byte dossier text cap); dossier 776,578 bytes (under 1.5 MiB).
+- Top of the board: Steakhouse Financial $136,624,297; Sentora Curator
+  $133,513,344; Gauntlet $86,910,309. Total implied value $2,502,517,433.
+- Gate: all seven rows pass locally; dashboard source 38,296 bytes (under the
+  65,536-byte dossier text cap); dossier 774,156 bytes (under 1.5 MiB).
 
 ## Submitting (the owner's step)
 

@@ -84,7 +84,17 @@ a { color: var(--accent-2); }
 .count { margin-left: auto; color: var(--muted); font-size: 13px; align-self: center; }
 
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow: hidden; }
-.table-wrap { overflow-x: auto; }
+.table-wrap {
+  overflow-x: auto;
+  background:
+    linear-gradient(90deg, var(--surface) 30%, rgba(16, 28, 48, 0)),
+    linear-gradient(90deg, rgba(16, 28, 48, 0), var(--surface) 70%) 100% 0,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0)) 100% 0;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: var(--step-3) var(--step-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
@@ -151,9 +161,32 @@ tbody tr.top3 td:first-child { color: var(--accent); font-weight: 700; }
 
 @media (max-width: 900px) {
   .shell { padding: var(--step-4); }
+  .top { flex-wrap: wrap; }
+  .top-meta { justify-content: flex-start; }
   .lede { grid-template-columns: 1fr; gap: var(--step-4); }
   .facts { border-left: 0; border-top: 1px solid var(--border); padding-left: 0; padding-top: var(--step-4); }
   .field input { min-width: 0; width: 100%; }
+}
+/* Narrow phones: the board keeps Rank, Protocol and Implied value on screen and drops
+   the 7d, Age, TVL and Token columns (every board row is "no token" by construction, so
+   the badge carries no information; the live view drops 7d and TVL only and keeps its
+   token symbols); the implied-value bar is hidden too so the column only needs its
+   number. The search field takes its own row so its placeholder is never cut off. */
+@media (max-width: 700px) {
+  .field.search { flex: 1 1 100%; }
+  .field.search input { width: 100%; }
+  table.board th:nth-child(3), table.board td:nth-child(3),
+  table.board th:nth-child(4), table.board td:nth-child(4),
+  table.board th:nth-child(5), table.board td:nth-child(5),
+  table.board th:nth-child(7), table.board td:nth-child(7),
+  table.live th:nth-child(3), table.live td:nth-child(3),
+  table.live th:nth-child(4), table.live td:nth-child(4) { display: none; }
+  table td, table th { padding: 10px 8px; }
+  .tag { padding: 2px 7px; }
+  .imp .bar { display: none; }
+  .equation div { flex-wrap: wrap; }
+  .breakdown .brow { grid-template-columns: 110px 1fr 56px; }
+  .detail { padding: var(--step-4); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
